@@ -1,8 +1,8 @@
-use egui::CentralPanel;
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use module_bindings::*;
 use once_cell::sync::OnceCell;
-use spacetimedb_sdk::{DbContext, Error, Identity, Table};
-use std::{default, time::Duration};
+use spacetimedb_sdk::{DbContext, Error, Identity};
 
 use crate::gui::GameData;
 
@@ -49,17 +49,8 @@ fn connect_to_db() -> DbConnection {
 
 fn subscribe_to_tables(ctx: &DbConnection) {
     ctx.subscription_builder()
-        .on_applied(on_sub_applied)
         .on_error(on_sub_error)
-        .subscribe(["select * from eventscounter"]);
-}
-
-fn on_sub_applied(ctx: &SubscriptionEventContext) {
-    let mut event_counts = ctx.db.eventscounter().iter().collect::<Vec<_>>();
-    event_counts.sort_by_key(|ec| ec.index);
-    for ec in event_counts {
-        println!("Index: {}, Count: {}", ec.index, ec.count);
-    }
+        .subscribe(["select * from count_events"]);
 }
 
 fn on_sub_error(_ctx: &ErrorContext, err: Error) {

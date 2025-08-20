@@ -6,13 +6,23 @@
 #![allow(unused, clippy::all)]
 use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
-pub mod add_event_reducer;
-pub mod event_count_type;
-pub mod eventscounter_table;
+pub mod add_count_event_reducer;
+pub mod add_value_event_reducer;
+pub mod count_event_type;
+pub mod count_events_table;
+pub mod value_event_type;
+pub mod value_events_table;
 
-pub use add_event_reducer::{AddEventCallbackId, add_event, set_flags_for_add_event};
-pub use event_count_type::EventCount;
-pub use eventscounter_table::*;
+pub use add_count_event_reducer::{
+    AddCountEventCallbackId, add_count_event, set_flags_for_add_count_event,
+};
+pub use add_value_event_reducer::{
+    AddValueEventCallbackId, add_value_event, set_flags_for_add_value_event,
+};
+pub use count_event_type::CountEvent;
+pub use count_events_table::*;
+pub use value_event_type::ValueEvent;
+pub use value_events_table::*;
 
 #[derive(Clone, PartialEq, Debug)]
 
@@ -22,7 +32,15 @@ pub use eventscounter_table::*;
 /// to indicate which reducer caused the event.
 
 pub enum Reducer {
-    AddEvent { index: u16, count: u64 },
+    AddCountEvent {
+        index: u16,
+        count: u64,
+    },
+    AddValueEvent {
+        player: u32,
+        session: u32,
+        session_duration: u64,
+    },
 }
 
 impl __sdk::InModule for Reducer {
@@ -32,7 +50,8 @@ impl __sdk::InModule for Reducer {
 impl __sdk::Reducer for Reducer {
     fn reducer_name(&self) -> &'static str {
         match self {
-            Reducer::AddEvent { .. } => "add_event",
+            Reducer::AddCountEvent { .. } => "add_count_event",
+            Reducer::AddValueEvent { .. } => "add_value_event",
         }
     }
 }
@@ -40,13 +59,14 @@ impl TryFrom<__ws::ReducerCallInfo<__ws::BsatnFormat>> for Reducer {
     type Error = __sdk::Error;
     fn try_from(value: __ws::ReducerCallInfo<__ws::BsatnFormat>) -> __sdk::Result<Self> {
         match &value.reducer_name[..] {
-            "add_event" => Ok(
-                __sdk::parse_reducer_args::<add_event_reducer::AddEventArgs>(
-                    "add_event",
-                    &value.args,
-                )?
-                .into(),
-            ),
+            "add_count_event" => Ok(__sdk::parse_reducer_args::<
+                add_count_event_reducer::AddCountEventArgs,
+            >("add_count_event", &value.args)?
+            .into()),
+            "add_value_event" => Ok(__sdk::parse_reducer_args::<
+                add_value_event_reducer::AddValueEventArgs,
+            >("add_value_event", &value.args)?
+            .into()),
             unknown => {
                 Err(
                     __sdk::InternalError::unknown_name("reducer", unknown, "ReducerCallInfo")
@@ -61,7 +81,8 @@ impl TryFrom<__ws::ReducerCallInfo<__ws::BsatnFormat>> for Reducer {
 #[allow(non_snake_case)]
 #[doc(hidden)]
 pub struct DbUpdate {
-    eventscounter: __sdk::TableUpdate<EventCount>,
+    count_events: __sdk::TableUpdate<CountEvent>,
+    value_events: __sdk::TableUpdate<ValueEvent>,
 }
 
 impl TryFrom<__ws::DatabaseUpdate<__ws::BsatnFormat>> for DbUpdate {
@@ -70,9 +91,12 @@ impl TryFrom<__ws::DatabaseUpdate<__ws::BsatnFormat>> for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_update in raw.tables {
             match &table_update.table_name[..] {
-                "eventscounter" => db_update
-                    .eventscounter
-                    .append(eventscounter_table::parse_table_update(table_update)?),
+                "count_events" => db_update
+                    .count_events
+                    .append(count_events_table::parse_table_update(table_update)?),
+                "value_events" => db_update
+                    .value_events
+                    .append(value_events_table::parse_table_update(table_update)?),
 
                 unknown => {
                     return Err(__sdk::InternalError::unknown_name(
@@ -99,8 +123,10 @@ impl __sdk::DbUpdate for DbUpdate {
     ) -> AppliedDiff<'_> {
         let mut diff = AppliedDiff::default();
 
-        diff.eventscounter =
-            cache.apply_diff_to_table::<EventCount>("eventscounter", &self.eventscounter);
+        diff.count_events =
+            cache.apply_diff_to_table::<CountEvent>("count_events", &self.count_events);
+        diff.value_events =
+            cache.apply_diff_to_table::<ValueEvent>("value_events", &self.value_events);
 
         diff
     }
@@ -110,7 +136,8 @@ impl __sdk::DbUpdate for DbUpdate {
 #[allow(non_snake_case)]
 #[doc(hidden)]
 pub struct AppliedDiff<'r> {
-    eventscounter: __sdk::TableAppliedDiff<'r, EventCount>,
+    count_events: __sdk::TableAppliedDiff<'r, CountEvent>,
+    value_events: __sdk::TableAppliedDiff<'r, ValueEvent>,
 }
 
 impl __sdk::InModule for AppliedDiff<'_> {
@@ -123,9 +150,14 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         event: &EventContext,
         callbacks: &mut __sdk::DbCallbacks<RemoteModule>,
     ) {
-        callbacks.invoke_table_row_callbacks::<EventCount>(
-            "eventscounter",
-            &self.eventscounter,
+        callbacks.invoke_table_row_callbacks::<CountEvent>(
+            "count_events",
+            &self.count_events,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<ValueEvent>(
+            "value_events",
+            &self.value_events,
             event,
         );
     }
@@ -703,6 +735,7 @@ impl __sdk::SpacetimeModule for RemoteModule {
     type SubscriptionHandle = SubscriptionHandle;
 
     fn register_tables(client_cache: &mut __sdk::ClientCache<Self>) {
-        eventscounter_table::register_table(client_cache);
+        count_events_table::register_table(client_cache);
+        value_events_table::register_table(client_cache);
     }
 }
