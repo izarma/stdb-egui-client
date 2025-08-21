@@ -50,7 +50,7 @@ fn connect_to_db() -> DbConnection {
 fn subscribe_to_tables(ctx: &DbConnection) {
     ctx.subscription_builder()
         .on_error(on_sub_error)
-        .subscribe(["select * from count_events"]);
+        .subscribe(["select * from count_events", "select * from value_events"]);
 }
 
 fn on_sub_error(_ctx: &ErrorContext, err: Error) {

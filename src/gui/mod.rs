@@ -1,7 +1,7 @@
 use egui::{CentralPanel, Context, FontFamily, FontId, TextStyle, TopBottomPanel};
 use egui_plot::{Bar, BarChart, Plot};
 use egui_tiles::{Behavior, Tiles, Tree, UiResponse};
-use spacetimedb_sdk::Table;
+use spacetimedb_sdk::{Table, Timestamp};
 
 use crate::{
     db,
@@ -16,9 +16,11 @@ impl Default for GameData {
     fn default() -> Self {
         let event_pane = ChartPane {
             title: "Events Count".to_string(),
+            pane_type: PaneType::EventCount,
         };
         let session_pane = ChartPane {
             title: "Session View".to_string(),
+            pane_type: PaneType::SessionView,
         };
 
         let mut tiles = Tiles::default();
@@ -45,8 +47,15 @@ impl eframe::App for GameData {
 }
 
 #[derive(Clone)]
-struct ChartPane {
+pub struct ChartPane {
     title: String,
+    pane_type: PaneType,
+}
+
+#[derive(Clone)]
+enum PaneType {
+    EventCount,
+    SessionView,
 }
 
 struct TabsBehaviour;
@@ -58,7 +67,10 @@ impl Behavior<ChartPane> for TabsBehaviour {
         tile_id: egui_tiles::TileId,
         pane: &mut ChartPane,
     ) -> egui_tiles::UiResponse {
-        render_event_plot(ui);
+        match pane.pane_type {
+            PaneType::EventCount => render_event_plot(ui),
+            PaneType::SessionView => render_session_plot(ui),
+        }
         UiResponse::None
     }
 
@@ -107,7 +119,7 @@ fn render_event_plot(ui: &mut egui::Ui) {
 
     let chart = BarChart::new("Event Count", bars)
         .name("Event Counts")
-        .color(egui::Color32::LIGHT_BLUE); // Customize color
+        .color(egui::Color32::PURPLE);
 
     // Create and show plot
     Plot::new("events_plot")
@@ -119,4 +131,41 @@ fn render_event_plot(ui: &mut egui::Ui) {
         .show(ui, |plot_ui| {
             plot_ui.bar_chart(chart);
         });
+}
+
+fn render_session_plot(ui: &mut egui::Ui) {
+    let sessions: Vec<ValueEvent> = db().db.value_events().iter().collect();
+    let bars: Vec<Bar> = sessions
+        .iter()
+        .map(|session| {
+            Bar::new(
+                session.session as f64,
+                get_session_time_in_secs(session.start_time, session.end_time),
+            )
+            .width(0.4)
+            .fill(egui::Color32::ORANGE)
+            .name(format!("Session {}", session.session))
+        })
+        .collect();
+    let chart = BarChart::new("Sessions Count", bars)
+        .name("Event Counts")
+        .color(egui::Color32::PURPLE);
+
+    Plot::new("events_plot")
+        .view_aspect(2.0) // Adjust aspect ratio
+        .show_x(true)
+        .show_y(true)
+        .x_axis_label("Sessions")
+        .y_axis_label("Duration")
+        .show(ui, |plot_ui| {
+            plot_ui.bar_chart(chart);
+        });
+}
+
+fn get_session_time_in_secs(start_time: Timestamp, end_time: Timestamp) -> f64 {
+    if let Some(duration) = end_time.time_duration_since(start_time) {
+        duration.to_micros() as f64 / 1_000_000.0
+    } else {
+        0.0
+    }
 }
