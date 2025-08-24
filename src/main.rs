@@ -1,7 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::sync::OnceLock;
+
 use module_bindings::*;
-use once_cell::sync::OnceCell;
 use spacetimedb_sdk::{DbContext, Error, Identity};
 
 use crate::gui::GameData;
@@ -10,7 +11,7 @@ mod gui;
 mod module_bindings;
 
 // Global connection accessible from anywhere
-static DB_CONNECTION: OnceCell<DbConnection> = OnceCell::new();
+static DB_CONNECTION: OnceLock<DbConnection> = OnceLock::new();
 
 fn main() -> eframe::Result {
     let ctx = connect_to_db();
@@ -25,7 +26,7 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "Game Data Viewer",
         native_options,
-        Box::new(|cc| Ok(Box::<GameData>::default())),
+        Box::new(|_cc| Ok(Box::<GameData>::default())),
     )
 }
 

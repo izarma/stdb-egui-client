@@ -4,9 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-eframe = "0.32.0"
-egui = "0.32.0"
+eframe = "0.32.1"
+egui = "0.32.1"
 egui_plot = "0.33.0"
 egui_tiles = "0.13.0"
-once_cell = "1.21.3"
 spacetimedb-sdk = "1.3.0"
